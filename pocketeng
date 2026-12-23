@@ -217,7 +217,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 server = http.server.HTTPServer(('127.0.0.1', $port), Handler)
 signal.alarm(120)
-signal.signal(signal.SIGALRM, lambda *a: server.shutdown())
+# shutdown() must not run on the thread blocked in serve_forever(), or it
+# deadlocks and the timeout never fires. Same idiom as the handler above.
+signal.signal(signal.SIGALRM, lambda *a: threading.Thread(target=server.shutdown).start())
 server.serve_forever()
 " &
     local server_pid=$!
