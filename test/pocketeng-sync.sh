@@ -495,7 +495,7 @@ PYEOF
     rc=$?
     # With remote exists=yes, the pull section should say 'done' not 'skipped'
     assert_contains "$output" "Pulling from cloud... " \
-        && assert_contains "$output" "Pushing to cloud... " \
+        && assert_contains "$output" "Pushing code... " \
         && assert_not_contains "$output" "skipped (first sync)" \
         && test_pass
     pe_sync stop >/dev/null 2>&1 || true

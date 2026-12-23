@@ -83,6 +83,26 @@ jobs:
       - name: Run test-autosync.js
         run: node test-autosync.js
 
+  cli:
+    name: CLI (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+          - name: macOS
+            os: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Tier 1 only: offline, shimmed ssh/rsync/scp, sandboxed $HOME, <30s.
+      # Tier 2 needs a real workspace and stays opt-in via PE_TEST_LIVE=1.
+      - name: Run CLI test suite
+        run: bash test/pocketeng-sync.sh
+
   desktop:
     name: Desktop (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
