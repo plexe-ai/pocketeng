@@ -217,7 +217,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 server = http.server.HTTPServer(('127.0.0.1', $port), Handler)
 signal.alarm(120)
-signal.signal(signal.SIGALRM, lambda *a: server.shutdown())
+# shutdown() must not run on the thread blocked in serve_forever(), or it
+# deadlocks and the timeout never fires. Same idiom as the handler above.
+signal.signal(signal.SIGALRM, lambda *a: threading.Thread(target=server.shutdown).start())
 server.serve_forever()
 " &
     local server_pid=$!
@@ -1977,7 +1979,12 @@ _sync_unpair() {
 cmd_handoff() {
     require_config
     local PROJECT_DIR="${2:-.}"
-    PROJECT_DIR="$(cd -- "$PROJECT_DIR" && pwd)"
+    # Resolve the physical path, same as _do_sync_once and _sync_sessions_once:
+    # macOS aliases /tmp → /private/tmp and claude writes its session file under
+    # the REAL cwd, so a logical path hashes to a directory that doesn't exist.
+    # The lookup then misses and the fallback below ships whichever session is
+    # newest across every project, while still reporting success.
+    PROJECT_DIR=$(cd -- "$PROJECT_DIR" 2>/dev/null && pwd -P) || PROJECT_DIR="${2:-.}"
     local PROJECT_NAME AGENT_NAME
     PROJECT_NAME=$(basename "$PROJECT_DIR")
     AGENT_NAME=$(_agent_display_name)

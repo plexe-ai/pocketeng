@@ -495,7 +495,7 @@ PYEOF
     rc=$?
     # With remote exists=yes, the pull section should say 'done' not 'skipped'
     assert_contains "$output" "Pulling from cloud... " \
-        && assert_contains "$output" "Pushing to cloud... " \
+        && assert_contains "$output" "Pushing code... " \
         && assert_not_contains "$output" "skipped (first sync)" \
         && test_pass
     pe_sync stop >/dev/null 2>&1 || true
@@ -509,6 +509,29 @@ PYEOF
     assert_contains "$output" "skipped (first sync)" && test_pass
     pe_sync stop >/dev/null 2>&1 || true
     unset PE_SHIM_REMOTE_EXISTS
+    clean_sandbox
+
+    # ── handoff: project path resolution ──
+
+    test_start "handoff finds the session under the project's physical path"
+    make_sandbox
+    # Build the symlink explicitly rather than relying on macOS aliasing
+    # /tmp → /private/tmp, so this behaves identically on Linux CI.
+    mkdir -p "$SANDBOX/real/proj"
+    ln -s "$SANDBOX/real" "$SANDBOX/link"
+    echo "# test" > "$SANDBOX/real/proj/README.md"
+    own_hash=$(cd -- "$SANDBOX/real/proj" && pwd -P | sed 's|/|-|g')
+    mkdir -p "$HOME/.claude/projects/$own_hash"
+    echo '{"type":"user"}' > "$HOME/.claude/projects/$own_hash/aaaaaaaa-1111-2222-3333-444444444444.jsonl"
+    # A newer session belonging to a different project. cmd_handoff's fallback
+    # searches every project and takes the newest, so when the lookup above
+    # misses, this is the file that ships — and handoff still reports success.
+    mkdir -p "$HOME/.claude/projects/-somewhere-else"
+    echo '{"type":"user"}' > "$HOME/.claude/projects/-somewhere-else/bbbbbbbb-1111-2222-3333-444444444444.jsonl"
+    output=$( cd "$SANDBOX/link/proj" && "$POCKETENG" handoff 2>&1 )
+    assert_contains "$output" "aaaaaaaa" "session for this project" \
+        && assert_not_contains "$output" "bbbbbbbb" "another project's session" \
+        && test_pass
     clean_sandbox
 
     # ── Help text ──
